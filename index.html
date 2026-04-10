@@ -1,0 +1,975 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Pollito Super Rumble</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Nunito:wght@800;900&display=swap');
+
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #4CB8FF;
+            font-family: 'Nunito', sans-serif;
+            touch-action: none;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        #gameCanvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+        
+        .ui-layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+        }
+        .text-stroke {
+            color: white;
+            text-shadow: 
+                -2px -2px 0 #000, 2px -2px 0 #000, 
+                -2px 2px 0 #000, 2px 2px 0 #000,
+                0px 4px 0px #000;
+        }
+        .text-stroke-blue {
+            color: #FFD700;
+            text-shadow: 
+                -3px -3px 0 #005bb5, 3px -3px 0 #005bb5, 
+                -3px 3px 0 #005bb5, 3px 3px 0 #005bb5,
+                0px 5px 0px #003a75;
+        }
+        .hud {
+            position: absolute;
+            top: 15px;
+            left: 15px;
+            font-size: 28px;
+            display: flex;
+            gap: 20px;
+        }
+        .hud-item {
+            background: rgba(255, 255, 255, 0.9);
+            padding: 5px 15px;
+            border-radius: 20px;
+            border: 3px solid #333;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            box-shadow: 0 4px 0 rgba(0,0,0,0.2);
+            pointer-events: auto;
+        }
+        .progress-bar-container {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            width: 200px;
+            height: 25px;
+            background: #fff;
+            border: 3px solid #000;
+            border-radius: 15px;
+            overflow: hidden;
+            box-shadow: 0 4px 0 rgba(0,0,0,0.2);
+        }
+        .progress-bar-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #32CD32, #00FF00);
+            width: 0%;
+            transition: width 0.2s linear;
+        }
+        .panel {
+            pointer-events: auto;
+            background: #FFF;
+            padding: 2.5rem;
+            border-radius: 2rem;
+            text-align: center;
+            box-shadow: 0 15px 0 rgba(0,0,0,0.2), inset 0 -5px 0 rgba(0,0,0,0.1);
+            border: 6px solid #333;
+            max-width: 90%;
+            animation: popIn 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+        }
+        .btn-play {
+            background: #FF4500;
+            color: white;
+            font-size: 2rem;
+            padding: 15px 40px;
+            border-radius: 50px;
+            border: 4px solid #333;
+            cursor: pointer;
+            box-shadow: 0 8px 0 #B22222, 0 15px 20px rgba(0,0,0,0.4);
+            transition: all 0.1s;
+            text-transform: uppercase;
+            font-weight: 900;
+            margin-top: 20px;
+            font-family: 'Nunito', sans-serif;
+        }
+        .btn-play:active {
+            transform: translateY(8px);
+            box-shadow: 0 0 0 #B22222, 0 5px 10px rgba(0,0,0,0.4);
+        }
+        .hidden { display: none !important; }
+        
+        @keyframes popIn {
+            0% { transform: scale(0.5); opacity: 0; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+
+        #levelBanner {
+            position: absolute;
+            top: 30%;
+            font-size: 4rem;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.3s;
+        }
+    </style>
+</head>
+<body>
+
+    <canvas id="gameCanvas"></canvas>
+
+    <div class="ui-layer">
+        <div id="hud" class="hud hidden">
+            <div class="hud-item text-stroke text-2xl">
+                <span>🌻</span> <span id="scoreText">0</span>
+            </div>
+            <div class="hud-item text-stroke text-xl" style="color: #FF4500;">
+                Nivel <span id="levelText">1</span>
+            </div>
+        </div>
+
+        <div id="progressBar" class="progress-bar-container hidden">
+            <div id="progressFill" class="progress-bar-fill"></div>
+        </div>
+
+        <h2 id="levelBanner" class="text-stroke-blue font-black tracking-widest hidden text-center">¡NIVEL 1!</h2>
+
+        <div id="startScreen" class="panel">
+            <h1 class="text-5xl font-black mb-4 text-stroke-blue" style="font-size: 3.5rem;">POLLITO<br>RUMBLE</h1>
+            <p class="text-2xl font-bold text-gray-700 mb-2">¡Toca la pantalla para saltar!</p>
+            <p class="text-xl font-bold text-green-600 mb-6">✨ ¡Toca 2 veces para un DOBLE SALTO! ✨</p>
+            
+            <div class="flex justify-center gap-4 mb-6 text-xl text-gray-600 font-bold">
+                <div>🌻 Semillas</div>
+                <div>🍎 Gigante</div>
+                <div>⭐ Invencible</div>
+            </div>
+
+            <button id="btnStart" class="btn-play">¡JUGAR!</button>
+        </div>
+
+        <div id="gameOverScreen" class="panel hidden">
+            <h1 class="text-6xl font-black text-red-500 mb-4 text-stroke">¡AY CARAMBA!</h1>
+            <p class="text-2xl font-bold text-gray-700 mb-4">Te quedaste sin semillas...</p>
+            <button id="btnRetry" class="btn-play">¡INTENTAR OTRA VEZ!</button>
+        </div>
+
+        <div id="levelCompleteScreen" class="panel hidden">
+            <h1 class="text-5xl font-black text-green-500 mb-4 text-stroke">¡LO LOGRASTE!</h1>
+            <p class="text-2xl font-bold text-gray-700 mb-4">¡Derrotaste al Zorro Gruñón!</p>
+            <p class="text-xl font-bold text-yellow-500 mb-6">Nivel <span id="completedLevel">1</span> completado 🏆</p>
+            <button id="btnNextLevel" class="btn-play">¡SIGUIENTE NIVEL!</button>
+        </div>
+
+        <div id="gameWinScreen" class="panel hidden">
+            <h1 class="text-6xl font-black text-yellow-400 mb-4 text-stroke">¡ERES EL CAMPEÓN!</h1>
+            <p class="text-2xl font-bold text-gray-700 mb-6">¡Has completado todos los niveles!</p>
+            <button id="btnWinRetry" class="btn-play">VOLVER A JUGAR</button>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        
+        const ui = {
+            start: document.getElementById('startScreen'),
+            gameOver: document.getElementById('gameOverScreen'),
+            levelComplete: document.getElementById('levelCompleteScreen'),
+            gameWin: document.getElementById('gameWinScreen'),
+            hud: document.getElementById('hud'),
+            score: document.getElementById('scoreText'),
+            level: document.getElementById('levelText'),
+            progress: document.getElementById('progressBar'),
+            progressFill: document.getElementById('progressFill'),
+            banner: document.getElementById('levelBanner')
+        };
+
+        let w, h, groundHeight;
+        let gameLoopId;
+        let state = 'start'; 
+        let currentLevel = 1;
+        const maxLevels = 3;
+        
+        let gameSpeed = 0;
+        let distance = 0;
+        let levelGoal = 0;
+        let score = 0;
+        let frameCount = 0;
+
+        let entities = {
+            obstacles: [],
+            seeds: [],
+            powerups: [],
+            particles: [],
+            projectiles: []
+        };
+
+        let audioCtx;
+        
+        function initAudio() {
+            if (!audioCtx) {
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            }
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+        }
+
+        const sounds = {
+            jump: () => playTone(300, 600, 0.1, 'sine'),
+            doubleJump: () => playTone(400, 800, 0.15, 'sine'),
+            coin: () => playTone(1200, 1600, 0.1, 'square', 0.1),
+            powerup: () => {
+                playTone(400, 600, 0.1, 'square');
+                setTimeout(() => playTone(600, 800, 0.2, 'square'), 100);
+            },
+            hitObstacle: () => playTone(200, 100, 0.3, 'sawtooth', 0.3),
+            loseRings: () => playTone(500, 200, 0.4, 'sawtooth', 0.2),
+            bossHit: () => {
+                playTone(150, 50, 0.2, 'square', 0.4);
+                setTimeout(() => playTone(100, 50, 0.3, 'sawtooth', 0.4), 100);
+            },
+            bossDefeat: () => {
+                [300, 400, 500, 600, 800].forEach((freq, i) => {
+                    setTimeout(() => playTone(freq, freq+100, 0.1, 'square'), i * 100);
+                });
+            },
+            win: () => {
+                [400, 500, 600, 800, 1000].forEach((f, i) => {
+                    setTimeout(() => playTone(f, f+200, 0.15, 'sine'), i * 150);
+                });
+            }
+        };
+
+        function playTone(freq1, freq2, duration, type = 'sine', vol = 0.2) {
+            if (!audioCtx) return;
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = type;
+            osc.frequency.setValueAtTime(freq1, audioCtx.currentTime);
+            osc.frequency.exponentialRampToValueAtTime(freq2, audioCtx.currentTime + duration);
+            
+            gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + duration);
+            
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start();
+            osc.stop(audioCtx.currentTime + duration);
+        }
+
+        function resize() {
+            w = canvas.width = window.innerWidth;
+            h = canvas.height = window.innerHeight;
+            groundHeight = Math.max(80, h * 0.15); 
+        }
+        window.addEventListener('resize', resize);
+        resize();
+
+        class Chick {
+            constructor() {
+                this.baseR = 25; 
+                this.r = this.baseR;
+                this.x = w * 0.2;
+                this.y = h - groundHeight - this.r;
+                this.vy = 0;
+                this.gravity = 0.65;
+                this.jumps = 0; 
+                this.invulnerableTimer = 0;
+                this.rotation = 0;
+                
+                this.isBig = false;
+                this.bigTimer = 0;
+                this.isStar = false;
+                this.starTimer = 0;
+            }
+
+            jump() {
+                if (this.jumps < 2) {
+                    this.vy = -14; 
+                    this.jumps++;
+                    if(this.jumps === 1) sounds.jump();
+                    else sounds.doubleJump();
+                    createParticles(this.x, this.y + this.r, '#FFF', 8);
+                }
+            }
+
+            update() {
+                this.vy += this.gravity;
+                this.y += this.vy;
+
+                const floorY = h - groundHeight - this.r;
+                if (this.y > floorY) {
+                    this.y = floorY;
+                    this.vy = 0;
+                    this.jumps = 0; 
+                    this.rotation = 0;
+                } else {
+                    this.rotation = Math.min(Math.PI / 6, Math.max(-Math.PI / 6, (this.vy * 0.08)));
+                }
+
+                if (this.invulnerableTimer > 0) this.invulnerableTimer--;
+                
+                if (this.bigTimer > 0) {
+                    this.bigTimer--;
+                    this.r = this.baseR * 2; 
+                    this.isBig = true;
+                    if(this.bigTimer === 0) {
+                        this.r = this.baseR;
+                        this.isBig = false;
+                        createParticles(this.x, this.y, '#FFF', 20);
+                    }
+                }
+
+                if (this.starTimer > 0) {
+                    this.starTimer--;
+                    this.isStar = true;
+                    if(frameCount % 3 === 0) {
+                        const colors = ['#FF0000', '#FF7F00', '#FFFF00', '#00FF00', '#0000FF', '#4B0082', '#9400D3'];
+                        createParticles(this.x - 15, this.y, colors[Math.floor(Math.random() * colors.length)], 1, -5, 0);
+                    }
+                    if(this.starTimer === 0) this.isStar = false;
+                }
+            }
+
+            draw() {
+                if (this.invulnerableTimer > 0 && Math.floor(this.invulnerableTimer / 5) % 2 === 0 && !this.isStar) return;
+
+                ctx.save();
+                ctx.translate(this.x, this.y);
+                ctx.rotate(this.rotation);
+
+                let chickColor = '#FFD700'; 
+                if (this.isStar) {
+                    const starColors = ['#FF0000', '#00FF00', '#0000FF', '#FFFF00', '#FF00FF'];
+                    chickColor = starColors[Math.floor(frameCount / 4) % starColors.length];
+                }
+
+                ctx.strokeStyle = '#FF8C00';
+                ctx.lineWidth = this.r * 0.15;
+                let legOffset = this.y < h - groundHeight - this.r ? 0 : Math.sin(frameCount * 0.4) * (this.r*0.4);
+                
+                ctx.beginPath(); ctx.moveTo(-this.r*0.2, this.r*0.5); ctx.lineTo(-this.r*0.2 - legOffset, this.r); ctx.stroke();
+                ctx.beginPath(); ctx.moveTo(this.r*0.2, this.r*0.5); ctx.lineTo(this.r*0.2 + legOffset, this.r); ctx.stroke();
+
+                ctx.fillStyle = chickColor;
+                ctx.beginPath(); ctx.arc(0, 0, this.r, 0, Math.PI * 2); ctx.fill();
+                ctx.lineWidth = 3; ctx.strokeStyle = '#000'; ctx.stroke();
+
+                let wingY = this.y < h - groundHeight - this.r ? Math.sin(frameCount * 0.8) * 5 : 2;
+                ctx.fillStyle = '#FFC125';
+                ctx.beginPath(); ctx.ellipse(-this.r*0.2, wingY, this.r*0.4, this.r*0.25, -0.2, 0, Math.PI * 2); ctx.fill();
+                ctx.stroke();
+
+                ctx.fillStyle = 'white';
+                ctx.beginPath(); ctx.arc(this.r*0.3, -this.r*0.2, this.r*0.25, 0, Math.PI * 2); ctx.fill();
+                ctx.fillStyle = 'black';
+                ctx.beginPath(); ctx.arc(this.r*0.4, -this.r*0.2, this.r*0.1, 0, Math.PI * 2); ctx.fill();
+
+                ctx.fillStyle = '#FF8C00';
+                ctx.beginPath();
+                ctx.moveTo(this.r*0.7, -this.r*0.1);
+                ctx.lineTo(this.r*1.2, 0);
+                ctx.lineTo(this.r*0.7, this.r*0.2);
+                ctx.closePath();
+                ctx.fill(); ctx.stroke();
+
+                ctx.restore();
+            }
+        }
+
+        class Obstacle {
+            constructor() {
+                this.isLog = Math.random() > 0.5;
+                this.w = this.isLog ? 45 : 55;
+                this.h = this.isLog ? 65 : 45;
+                this.x = w + 50;
+                this.y = h - groundHeight - this.h;
+                this.broken = false;
+            }
+            update() { this.x -= gameSpeed; }
+            draw() {
+                if(this.broken) return;
+                ctx.save();
+                ctx.translate(this.x, this.y);
+                if (this.isLog) {
+                    ctx.fillStyle = '#8B4513'; ctx.fillRect(0, 0, this.w, this.h);
+                    ctx.fillStyle = '#D2691E'; ctx.fillRect(5, 0, this.w-10, this.h);
+                    ctx.fillStyle = '#000'; ctx.lineWidth = 2; ctx.strokeRect(0, 0, this.w, this.h);
+                } else {
+                    ctx.fillStyle = '#808080';
+                    ctx.beginPath(); ctx.moveTo(0, this.h); ctx.lineTo(this.w/2, 0); ctx.lineTo(this.w, this.h); ctx.fill();
+                    ctx.strokeStyle = '#000'; ctx.lineWidth=2; ctx.stroke();
+                }
+                ctx.restore();
+            }
+        }
+
+        class Item {
+            constructor(x, y, type = 'seed') { 
+                this.x = x; this.y = y;
+                this.type = type;
+                this.r = type === 'seed' ? 14 : 20;
+                this.collected = false;
+                this.vy = 0; this.vx = 0;
+                this.isLost = false; 
+            }
+            update() {
+                if (this.isLost) {
+                    this.vy += 0.5; this.y += this.vy; this.x += this.vx;
+                    if (this.y > h - groundHeight - this.r) {
+                        this.y = h - groundHeight - this.r;
+                        this.vy *= -0.6;
+                    }
+                } else {
+                    this.x -= gameSpeed;
+                }
+            }
+            draw() {
+                if(this.collected) return;
+                ctx.save();
+                ctx.translate(this.x, this.y);
+                
+                if (this.type === 'seed') {
+                    ctx.scale(Math.abs(Math.sin(frameCount * 0.1)), 1);
+                    ctx.fillStyle = '#FFD700';
+                    ctx.beginPath(); ctx.arc(0, 0, this.r, 0, Math.PI * 2); ctx.fill();
+                    ctx.lineWidth=2; ctx.strokeStyle='#000'; ctx.stroke();
+                    ctx.fillStyle = '#8B4513';
+                    ctx.beginPath(); ctx.arc(0, 0, this.r*0.4, 0, Math.PI * 2); ctx.fill();
+                } else if (this.type === 'apple') {
+                    ctx.font = "35px Arial"; ctx.textAlign = "center"; ctx.textBaseline="middle";
+                    ctx.fillText("🍎", 0, 0);
+                } else if (this.type === 'star') {
+                    ctx.scale(1 + Math.sin(frameCount*0.2)*0.2, 1 + Math.sin(frameCount*0.2)*0.2);
+                    ctx.font = "35px Arial"; ctx.textAlign = "center"; ctx.textBaseline="middle";
+                    ctx.fillText("⭐", 0, 0);
+                }
+                ctx.restore();
+            }
+        }
+
+        class Boss {
+            constructor() {
+                this.r = 60;
+                // El jefe empieza mucho más lejos para dar tiempo
+                this.x = w + 600; 
+                this.targetX = w - 150;
+                this.y = h - groundHeight - this.r;
+                this.hp = 3;
+                this.state = 'entering'; 
+                this.timer = 0;
+            }
+            update() {
+                if (this.state === 'entering') {
+                    this.x -= (gameSpeed * 0.8);
+                    if (this.x <= this.targetX) this.state = 'idle';
+                } else if (this.state === 'idle') {
+                    this.y = (h - groundHeight - this.r) - 20 + Math.sin(frameCount * 0.05) * 20;
+                    this.timer++;
+                    if (this.timer > 100 - (currentLevel * 10)) { 
+                        this.state = 'attacking';
+                        this.timer = 0;
+                        entities.projectiles.push(new BossProjectile(this.x, this.y));
+                    }
+                } else if (this.state === 'attacking') {
+                    this.x -= (gameSpeed + 2);
+                    if (this.x < -100) {
+                        this.x = w + 200;
+                        this.state = 'entering';
+                    }
+                } else if (this.state === 'hurt') {
+                    this.x += 10; 
+                    this.timer++;
+                    if (this.timer > 30) {
+                        this.state = 'entering';
+                        this.timer = 0;
+                    }
+                }
+            }
+            draw() {
+                ctx.save();
+                ctx.translate(this.x, this.y);
+                
+                if (this.state === 'hurt' && frameCount % 4 < 2) ctx.globalAlpha = 0.5;
+
+                ctx.fillStyle = '#FF4500'; 
+                ctx.beginPath(); ctx.arc(0, 0, this.r, 0, Math.PI * 2); ctx.fill();
+                ctx.lineWidth = 4; ctx.strokeStyle = '#000'; ctx.stroke();
+
+                ctx.beginPath(); ctx.moveTo(-this.r*0.6, -this.r*0.7); ctx.lineTo(-this.r, -this.r*1.5); ctx.lineTo(-this.r*0.2, -this.r*0.9); ctx.fill(); ctx.stroke();
+                ctx.beginPath(); ctx.moveTo(this.r*0.6, -this.r*0.7); ctx.lineTo(this.r, -this.r*1.5); ctx.lineTo(this.r*0.2, -this.r*0.9); ctx.fill(); ctx.stroke();
+
+                ctx.fillStyle = '#FFF';
+                ctx.beginPath(); ctx.arc(-this.r*0.3, -this.r*0.2, this.r*0.3, 0, Math.PI*2); ctx.fill(); ctx.stroke();
+                ctx.beginPath(); ctx.arc(this.r*0.3, -this.r*0.2, this.r*0.3, 0, Math.PI*2); ctx.fill(); ctx.stroke();
+                
+                ctx.fillStyle = '#000';
+                ctx.lineWidth = 5;
+                ctx.beginPath(); ctx.moveTo(-this.r*0.7, -this.r*0.6); ctx.lineTo(-this.r*0.1, -this.r*0.3); ctx.stroke();
+                ctx.beginPath(); ctx.moveTo(this.r*0.7, -this.r*0.6); ctx.lineTo(this.r*0.1, -this.r*0.3); ctx.stroke();
+                ctx.beginPath(); ctx.arc(-this.r*0.3, -this.r*0.1, this.r*0.1, 0, Math.PI*2); ctx.fill();
+                ctx.beginPath(); ctx.arc(this.r*0.3, -this.r*0.1, this.r*0.1, 0, Math.PI*2); ctx.fill();
+
+                ctx.fillStyle = '#FFF';
+                ctx.beginPath(); ctx.arc(0, this.r*0.4, this.r*0.4, 0, Math.PI*2); ctx.fill(); ctx.stroke();
+                ctx.fillStyle = '#000';
+                ctx.beginPath(); ctx.arc(0, this.r*0.3, this.r*0.15, 0, Math.PI*2); ctx.fill();
+
+                ctx.restore();
+            }
+        }
+
+        class BossProjectile {
+            constructor(x, y) {
+                this.x = x; this.y = y + 20;
+                this.r = 20;
+            }
+            update() { this.x -= (gameSpeed + 3); }
+            draw() {
+                ctx.fillStyle = '#654321'; 
+                ctx.beginPath(); ctx.arc(this.x, this.y, this.r, 0, Math.PI*2); ctx.fill();
+                ctx.lineWidth = 2; ctx.strokeStyle = '#000'; ctx.stroke();
+            }
+        }
+
+        class Particle {
+            constructor(x, y, color, vx, vy) {
+                this.x = x; this.y = y;
+                this.vx = vx !== undefined ? vx : (Math.random() - 0.5) * 15;
+                this.vy = vy !== undefined ? vy : (Math.random() - 0.5) * 15;
+                this.life = 1; this.color = color;
+                this.size = Math.random() * 8 + 4;
+            }
+            update() {
+                this.x += this.vx; this.y += this.vy;
+                this.life -= 0.03;
+            }
+            draw() {
+                ctx.globalAlpha = Math.max(0, this.life);
+                ctx.fillStyle = this.color;
+                ctx.fillRect(this.x, this.y, this.size, this.size);
+                ctx.globalAlpha = 1;
+            }
+        }
+
+        let player;
+        let boss;
+
+        function createParticles(x, y, color, count, vx, vy) {
+            for (let i = 0; i < count; i++) {
+                entities.particles.push(new Particle(x, y, color, vx, vy));
+            }
+        }
+
+        function createConfetti() {
+            const colors = ['#f00', '#0f0', '#00f', '#ff0', '#f0f', '#0ff'];
+            for(let i=0; i<100; i++) {
+                entities.particles.push(new Particle(w/2, h/2, colors[Math.floor(Math.random()*colors.length)], (Math.random()-0.5)*30, (Math.random()-0.5)*30));
+            }
+        }
+
+        function showBanner(text, colorClass = "text-stroke-blue", duration = 2000) {
+            ui.banner.innerText = text;
+            ui.banner.className = `font-black tracking-widest absolute top-[30%] text-center w-full pointer-events-none transition-opacity duration-300 text-5xl ${colorClass}`;
+            ui.banner.classList.remove('hidden');
+            ui.banner.style.opacity = '1';
+            if (duration > 0) {
+                setTimeout(() => { ui.banner.style.opacity = '0'; }, duration);
+            }
+        }
+
+        function initLevel(level) {
+            currentLevel = level;
+            // Velocidad controlada: 7, 8, 9 (amigable para un niño)
+            gameSpeed = 6 + level; 
+            // Nivel mucho más largo: ~20 a 30 segundos de juego antes del jefe
+            levelGoal = 7000 * level; 
+            distance = 0;
+            state = 'playing';
+            
+            entities.obstacles = [];
+            entities.powerups = [];
+            entities.projectiles = [];
+            boss = null;
+
+            ui.level.innerText = level;
+            ui.progressFill.style.width = '0%';
+            
+            showBanner(`¡NIVEL ${level}!`, "text-stroke-blue", 2000);
+        }
+
+        function startGame() {
+            initAudio(); 
+            
+            ui.start.classList.add('hidden');
+            ui.gameOver.classList.add('hidden');
+            ui.levelComplete.classList.add('hidden');
+            ui.gameWin.classList.add('hidden');
+            
+            ui.hud.classList.remove('hidden');
+            ui.progress.classList.remove('hidden');
+
+            player = new Chick();
+            score = 0;
+            ui.score.innerText = score;
+            entities.seeds = [];
+            entities.particles = [];
+            frameCount = 0;
+
+            if (gameLoopId) cancelAnimationFrame(gameLoopId);
+            initLevel(1);
+            gameLoopId = requestAnimationFrame(gameLoop);
+        }
+
+        function nextLevel() {
+            initAudio();
+            if (currentLevel < maxLevels) {
+                ui.levelComplete.classList.add('hidden');
+                player.x = w * 0.2; 
+                
+                if (gameLoopId) cancelAnimationFrame(gameLoopId);
+                initLevel(currentLevel + 1);
+                gameLoopId = requestAnimationFrame(gameLoop);
+            } else {
+                gameWin();
+            }
+        }
+
+        function resetGame() {
+            startGame();
+        }
+
+        function spawnPattern() {
+            if (state === 'boss') return;
+
+            // Frecuencia de aparición amigable
+            if (frameCount % Math.floor(110 - gameSpeed*2) === 0) {
+                let rand = Math.random();
+                
+                if (rand < 0.4) {
+                    entities.obstacles.push(new Obstacle());
+                } else if (rand < 0.7) {
+                    for(let i=0; i<4; i++) entities.seeds.push(new Item(w + i*40, h - groundHeight - 40));
+                } else if (rand < 0.9) {
+                    for(let i=0; i<5; i++) entities.seeds.push(new Item(w + i*35, (h - groundHeight - 40) - Math.sin((i/4)*Math.PI)*80));
+                } else {
+                    let pType = Math.random() > 0.5 ? 'apple' : 'star';
+                    entities.powerups.push(new Item(w, h - groundHeight - 120, pType));
+                }
+            }
+        }
+
+        function loseRings() {
+            sounds.loseRings();
+            let scatter = Math.min(score, 10);
+            for (let i = 0; i < scatter; i++) {
+                let s = new Item(player.x, player.y, 'seed');
+                s.isLost = true;
+                s.vx = (Math.random() - 0.5) * 15;
+                s.vy = -Math.random() * 12;
+                entities.seeds.push(s);
+            }
+            score = 0;
+            ui.score.innerText = score;
+            player.invulnerableTimer = 120; 
+            createParticles(player.x, player.y, '#FFD700', 20);
+        }
+
+        function hitObstacle(obs) {
+            if (player.isStar || player.isBig) {
+                obs.broken = true;
+                sounds.hitObstacle();
+                createParticles(obs.x, obs.y, '#8B4513', 15);
+                player.vy = -5; 
+                return;
+            }
+
+            if (player.invulnerableTimer === 0) {
+                if (score > 0) loseRings();
+                else gameOver();
+            }
+        }
+
+        function gameOver() {
+            state = 'gameover';
+            sounds.hitObstacle();
+            setTimeout(() => sounds.loseRings(), 300);
+            createParticles(player.x, player.y, '#FF0000', 40);
+            
+            ui.hud.classList.add('hidden');
+            ui.progress.classList.add('hidden');
+            ui.gameOver.classList.remove('hidden');
+        }
+
+        function levelComplete() {
+            state = 'levelComplete';
+            sounds.bossDefeat();
+            createConfetti();
+            
+            setTimeout(() => {
+                if (currentLevel < maxLevels) {
+                    document.getElementById('completedLevel').innerText = currentLevel;
+                    ui.levelComplete.classList.remove('hidden');
+                } else {
+                    gameWin();
+                }
+            }, 1500);
+        }
+
+        function gameWin() {
+            state = 'win';
+            sounds.win();
+            createConfetti();
+            ui.hud.classList.add('hidden');
+            ui.progress.classList.add('hidden');
+            ui.levelComplete.classList.add('hidden');
+            ui.gameWin.classList.remove('hidden');
+        }
+
+        function checkCollBox(circle, rect) {
+            let testX = circle.x; let testY = circle.y;
+            if (circle.x < rect.x) testX = rect.x; else if (circle.x > rect.x + rect.w) testX = rect.x + rect.w;
+            if (circle.y < rect.y) testY = rect.y; else if (circle.y > rect.y + rect.h) testY = rect.y + rect.h;
+            let distX = circle.x - testX; let distY = circle.y - testY;
+            return (distX*distX + distY*distY) <= (circle.r * circle.r);
+        }
+        
+        function checkCollCircle(c1, c2) {
+            let dx = c1.x - c2.x; let dy = c1.y - c2.y;
+            return Math.sqrt(dx*dx + dy*dy) < (c1.r + c2.r);
+        }
+
+        function gameLoop() {
+            // ¡ARREGLO DEL BUG DE VELOCIDAD AQUÍ! 
+            // Siempre capturar el ID del frame nuevo, incluso en pantallas de muerte/victoria
+            if (state === 'gameover' || state === 'levelComplete' || state === 'win') {
+                ctx.fillStyle = '#4CB8FF'; ctx.fillRect(0, 0, w, h);
+                drawScenery();
+                entities.particles.forEach(p => { p.update(); p.draw(); });
+                if(state !== 'gameover') player.draw();
+                if(state === 'gameover' || state === 'win') {
+                   gameLoopId = requestAnimationFrame(gameLoop);
+                   return; 
+                }
+            }
+            if (state !== 'playing' && state !== 'boss') return;
+
+            frameCount++;
+
+            if (state === 'playing') {
+                distance += gameSpeed;
+                let progress = Math.min(100, (distance / levelGoal) * 100);
+                ui.progressFill.style.width = `${progress}%`;
+
+                // Transición al jefe con pista vacía
+                if (distance >= levelGoal) {
+                    state = 'boss';
+                    boss = new Boss();
+                    // Limpia obstáculos rezagados para que pelee a gusto
+                    entities.obstacles = []; 
+                    entities.powerups = [];
+                } else if (distance >= levelGoal - 800) {
+                    // Muestra el banner y deja de crear obstáculos
+                    if (distance < levelGoal - 800 + gameSpeed) {
+                        showBanner("¡PREPÁRATE!", "text-red-500 text-stroke", 2500);
+                    }
+                } else {
+                    spawnPattern();
+                }
+            }
+
+            player.update();
+
+            for (let i = entities.obstacles.length - 1; i >= 0; i--) {
+                let o = entities.obstacles[i];
+                o.update();
+                if (!o.broken && checkCollBox(player, o)) hitObstacle(o);
+                if (o.x + o.w < 0) entities.obstacles.splice(i, 1);
+            }
+
+            for (let i = entities.powerups.length - 1; i >= 0; i--) {
+                let p = entities.powerups[i];
+                p.update();
+                if (checkCollCircle(player, p) && !p.collected) {
+                    p.collected = true;
+                    sounds.powerup();
+                    if(p.type === 'apple') { player.bigTimer = 600; player.starTimer = 0; }
+                    if(p.type === 'star') { player.starTimer = 300; player.bigTimer = 0; }
+                    createParticles(p.x, p.y, '#FFF', 10);
+                    entities.powerups.splice(i, 1);
+                } else if (p.x + p.r < 0) {
+                    entities.powerups.splice(i, 1);
+                }
+            }
+
+            for (let i = entities.seeds.length - 1; i >= 0; i--) {
+                let s = entities.seeds[i];
+                s.update();
+                if ((!s.isLost || s.vy > 0) && checkCollCircle(player, s) && !s.collected) {
+                    s.collected = true;
+                    score++; ui.score.innerText = score;
+                    sounds.coin();
+                    createParticles(s.x, s.y, '#FFD700', 3);
+                    entities.seeds.splice(i, 1);
+                } else if (s.x + s.r < 0 || s.y > h) {
+                    entities.seeds.splice(i, 1);
+                }
+            }
+
+            if (state === 'boss' && boss) {
+                boss.update();
+                
+                if (boss.state !== 'hurt' && checkCollCircle(player, boss)) {
+                    if (player.vy > 0 && player.y + player.r < boss.y + boss.r) {
+                        boss.hp--;
+                        boss.state = 'hurt';
+                        player.vy = -14; 
+                        sounds.bossHit();
+                        createParticles(boss.x, boss.y - boss.r, '#FFF', 20);
+                        
+                        if (boss.hp <= 0) {
+                            levelComplete();
+                            boss = null;
+                        }
+                    } else if (player.invulnerableTimer === 0 && !player.isStar && !player.isBig) {
+                        if (score > 0) loseRings();
+                        else gameOver();
+                        player.x -= 20; 
+                    }
+                }
+            }
+
+            for (let i = entities.projectiles.length - 1; i >= 0; i--) {
+                let proj = entities.projectiles[i];
+                proj.update();
+                
+                if (checkCollCircle(player, proj)) {
+                    if (player.isStar || player.isBig) {
+                        // Pollito gigante o estrella destruye las bolas de lodo
+                        createParticles(proj.x, proj.y, '#654321', 10);
+                        entities.projectiles.splice(i, 1);
+                    } else if (player.invulnerableTimer === 0) {
+                        if (score > 0) loseRings();
+                        else gameOver();
+                        entities.projectiles.splice(i, 1);
+                    }
+                } else if (proj.x < -50) {
+                    entities.projectiles.splice(i, 1);
+                }
+            }
+
+            for (let i = entities.particles.length - 1; i >= 0; i--) {
+                entities.particles[i].update();
+                if (entities.particles[i].life <= 0) entities.particles.splice(i, 1);
+            }
+
+            ctx.fillStyle = '#4CB8FF'; ctx.fillRect(0, 0, w, h); 
+            drawScenery();
+
+            entities.obstacles.forEach(o => o.draw());
+            entities.seeds.forEach(s => s.draw());
+            entities.powerups.forEach(p => p.draw());
+            entities.projectiles.forEach(p => p.draw());
+            if (boss) boss.draw();
+            player.draw();
+            entities.particles.forEach(p => p.draw());
+
+            gameLoopId = requestAnimationFrame(gameLoop);
+        }
+
+        function drawScenery() {
+            ctx.fillStyle = '#FFFFFF';
+            for(let i=0; i<4; i++) {
+                let cloudX = ((i * 400) - (frameCount * 0.5)) % (w + 300);
+                if(cloudX < -300) cloudX += w + 600;
+                ctx.beginPath();
+                ctx.arc(cloudX, h*0.2, 50, 0, Math.PI*2);
+                ctx.arc(cloudX + 60, h*0.2 - 20, 60, 0, Math.PI*2);
+                ctx.arc(cloudX + 120, h*0.2, 50, 0, Math.PI*2);
+                ctx.fill();
+            }
+
+            ctx.fillStyle = '#3CB371';
+            for(let i=0; i<5; i++) {
+                let mx = ((i * 300) - (frameCount * 2)) % (w + 400);
+                if(mx < -400) mx += w + 400;
+                ctx.beginPath();
+                ctx.moveTo(mx, h - groundHeight);
+                ctx.lineTo(mx + 150, h - groundHeight - 200);
+                ctx.lineTo(mx + 300, h - groundHeight);
+                ctx.fill();
+                ctx.strokeStyle = '#2E8B57'; ctx.lineWidth = 4; ctx.stroke();
+            }
+
+            ctx.fillStyle = '#32CD32'; 
+            ctx.fillRect(0, h - groundHeight, w, groundHeight);
+            
+            ctx.fillStyle = '#7CFC00';
+            ctx.fillRect(0, h - groundHeight, w, 15);
+
+            ctx.fillStyle = '#8B4513';
+            ctx.fillRect(0, h - groundHeight + 15, w, groundHeight - 15);
+            
+            ctx.fillStyle = '#A0522D';
+            let offset = (frameCount * gameSpeed) % 100;
+            for(let i = -1; i < w / 100 + 1; i++) {
+                ctx.fillRect(i * 100 - offset, h - groundHeight + 30, 15, 10);
+                ctx.fillRect(i * 100 - offset + 50, h - groundHeight + 60, 20, 15);
+            }
+        }
+
+        document.getElementById('btnStart').addEventListener('click', startGame);
+        document.getElementById('btnRetry').addEventListener('click', startGame);
+        document.getElementById('btnNextLevel').addEventListener('click', nextLevel);
+        document.getElementById('btnWinRetry').addEventListener('click', resetGame);
+
+        function handleInput(e) {
+            if (e.cancelable) e.preventDefault(); 
+            
+            if (state === 'playing' || state === 'boss') {
+                player.jump();
+            }
+        }
+
+        canvas.addEventListener('touchstart', handleInput, {passive: false});
+        canvas.addEventListener('mousedown', handleInput);
+        
+        window.addEventListener('keydown', (e) => {
+            if (e.code === 'Space' || e.code === 'ArrowUp') {
+                if (state === 'playing' || state === 'boss') {
+                    e.preventDefault();
+                    player.jump();
+                }
+            }
+        });
+
+        ctx.fillStyle = '#4CB8FF'; ctx.fillRect(0, 0, w, h);
+        ctx.fillStyle = '#32CD32'; ctx.fillRect(0, h - groundHeight, w, groundHeight);
+
+    </script>
+</body>
+</html>
